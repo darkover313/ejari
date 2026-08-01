@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>منصة إيجاري - محافظة الديوانية</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root { 
+            --primary: #e74c3c; /* لون أحمر مميز للإيجارات */
+            --primary-hover: #c0392b;
+            --secondary: #2c3e50; 
+            --white: #ffffff; 
+            --bg: #f8fafc;
+            --text: #334155;
+            --text-light: #64748b;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); height: 100vh; display: flex; flex-direction: column; color: var(--text); overflow: hidden; }
+        
+        .header { 
+            background: var(--secondary); 
+            color: var(--white); 
+            padding: 15px 20px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15); 
+            z-index: 1000; 
+        }
+        .header .logo { display: flex; align-items: center; gap: 10px; font-weight: bold; font-size: 1.2rem; }
+        .header .logo i { color: var(--primary); font-size: 1.5rem; }
+        .subtitle { font-size: 0.8rem; color: #cbd5e1; font-weight: normal; }
+
+        .district-select {
+            padding: 8px 12px;
+            border-radius: 20px;
+            border: 2px solid var(--primary);
+            background: var(--white);
+            color: var(--primary);
+            font-weight: bold;
+            outline: none;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        #map { flex-grow: 1; width: 100%; z-index: 1; }
+        
+        .rent-marker {
+            background: var(--primary);
+            color: white;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-weight: bold;
+            border: 2px solid white;
+            box-shadow: 0 4px 10px rgba(231,76,60,0.5);
+            font-size: 13px;
+            white-space: nowrap;
+            text-align: center;
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .rent-marker::after {
+            content: ''; position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
+            border-width: 7px 7px 0; border-style: solid; border-color: var(--primary) transparent transparent transparent;
+        }
+        .rent-marker i { font-size: 11px; }
+
+        .leaflet-popup-content-wrapper { border-radius: 16px; overflow: hidden; padding: 0; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .leaflet-popup-content { margin: 0; width: 280px !important; }
+        .popup-header { background: var(--secondary); color: white; padding: 15px; text-align: center; font-size: 16px; font-weight: bold; }
+        .popup-body { padding: 15px; }
+        
+        .images-container {
+            display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 10px;
+            scroll-snap-type: x mandatory;
+        }
+        .images-container img {
+            width: 100%; height: 160px; object-fit: cover; border-radius: 8px; flex-shrink: 0;
+            scroll-snap-align: center; border: 1px solid #eee;
+        }
+        .images-container::-webkit-scrollbar { height: 6px; }
+        .images-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        .info-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; color: #475569; }
+        .info-row i { color: var(--primary); width: 20px; text-align: center; }
+        
+        .contact-owner-btn {
+            display: block; width: 100%; padding: 10px; background: #22c55e; color: white;
+            text-align: center; text-decoration: none; border-radius: 8px; font-weight: bold; margin-top: 10px;
+        }
+
+        .footer-contact {
+            background: var(--white); padding: 12px 20px; display: flex; justify-content: space-between;
+            align-items: center; border-top: 1px solid #e2e8f0; z-index: 1000; box-shadow: 0 -4px 10px rgba(0,0,0,0.05);
+        }
+        .footer-text { font-size: 13px; color: var(--text-light); font-weight: bold; }
+        .admin-contact-btn {
+            background: var(--primary); color: white; text-decoration: none; padding: 8px 15px;
+            border-radius: 20px; font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 6px;
+        }
+
+        .welcome-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(5px);
+            display: flex; justify-content: center; align-items: center; z-index: 9999;
+        }
+        .welcome-content {
+            background: white; padding: 30px; border-radius: 20px; text-align: center;
+            max-width: 90%; width: 350px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); border-bottom: 5px solid var(--primary);
+        }
+        .welcome-content i { font-size: 3rem; color: var(--primary); margin-bottom: 15px; }
+        .welcome-content h2 { color: var(--secondary); margin-bottom: 10px; }
+        .welcome-content p { color: var(--text-light); margin-bottom: 20px; font-size: 14px; }
+        .welcome-content select {
+            width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 10px;
+            font-size: 15px; margin-bottom: 20px; outline: none; background: #f8fafc; font-weight: bold;
+        }
+        .btn-start {
+            background: var(--primary); color: white; border: none; padding: 12px;
+            border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div id="welcomeModal" class="welcome-modal">
+    <div class="welcome-content">
+        <i class="fas fa-home"></i>
+        <h2>إيجاري - الديوانية</h2>
+        <p>اختر القضاء لعرض المنازل المعروضة للإيجار</p>
+        <select id="initialDistrictSelect">
+            <option value="" disabled selected>-- اختر القضاء --</option>
+            <option value="31.9868,44.9215">مركز الديوانية</option>
+            <option value="32.0640,44.7721">قضاء السنية</option>
+            <option value="32.0658,45.2415">قضاء عفك</option>
+            <option value="31.9619,44.6009">قضاء الشامية</option>
+            <option value="31.7397,44.9658">قضاء الحمزة الشرقي</option>
+            <option value="32.1481,44.9608">ناحية الدغارة</option>
+            <option value="31.7454,44.4754">ناحية غماس</option>
+            <option value="31.9547,44.8251">ناحية الشافعية</option>
+            <option value="31.8492,44.8986">ناحية السدير</option>
+            <option value="32.0911,45.4414">ناحية البدير</option>
+        </select>
+        <button class="btn-start" onclick="startApp()">عرض المنازل</button>
+    </div>
+</div>
+
+<div class="header">
+    <div class="logo">
+        <i class="fas fa-map-marker-alt"></i>
+        <div>
+            <div>إيجاري</div>
+            <div class="subtitle">دليلك للعقارات</div>
+        </div>
+    </div>
+    <select id="headerDistrictSelect" class="district-select" onchange="changeDistrict(this.value)">
+        <option value="31.9868,44.9215">الديوانية</option>
+        <option value="32.0640,44.7721">السنية</option>
+        <option value="32.0658,45.2415">عفك</option>
+        <option value="31.9619,44.6009">الشامية</option>
+        <option value="31.7397,44.9658">الحمزة</option>
+        <option value="32.1481,44.9608">الدغارة</option>
+        <option value="31.7454,44.4754">غماس</option>
+        <option value="31.9547,44.8251">الشافعية</option>
+        <option value="31.8492,44.8986">السدير</option>
+        <option value="32.0911,45.4414">البدير</option>
+    </select>
+</div>
+
+<div id="map"></div>
+
+<div class="footer-contact">
+    <div class="footer-text">لعرض منزلك للإيجار تواصل معنا</div>
+    <a href="https://wa.me/+9647868779825" target="_blank" class="admin-contact-btn">
+        <i class="fab fa-whatsapp"></i> تواصل مع الإدارة
+    </a>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyC_sKFsr9RPg3nWTmw2KYIA8OCK6y6BOLI",
+        authDomain: "anyah-72c8a.firebaseapp.com",
+        databaseURL: "https://anyah-72c8a-default-rtdb.firebaseio.com",
+        projectId: "anyah-72c8a",
+        storageBucket: "anyah-72c8a.firebasestorage.app",
+        messagingSenderId: "161050950905",
+        appId: "1:161050950905:web:5777eaf327f702f608f628"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const housesRef = ref(db, 'houses_rent');
+
+    let map, housesData = [];
+
+    window.startApp = function() {
+        const select = document.getElementById('initialDistrictSelect');
+        if(!select.value) { alert("يرجى اختيار القضاء أولاً"); return; }
+        document.getElementById('welcomeModal').style.display = 'none';
+        document.getElementById('headerDistrictSelect').value = select.value;
+        changeDistrict(select.value);
+    };
+
+    window.changeDistrict = function(coords) {
+        if(!map) return;
+        const [lat, lng] = coords.split(',');
+        map.flyTo([parseFloat(lat), parseFloat(lng)], 16, { duration: 1.5 });
+    };
+
+    window.initMap = function() {
+        map = L.map('map', { tap: false, zoomControl: false }).setView([31.9868, 44.9215], 16);
+        L.control.zoom({ position: 'bottomleft' }).addTo(map);
+        
+        // خريطة قمر صناعي من جوجل واضحة جداً
+        L.tileLayer('http://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}',{
+            maxZoom: 20,
+            subdomains:['mt0','mt1','mt2','mt3']
+        }).addTo(map);
+    };
+
+    onValue(housesRef, (snapshot) => {
+        const data = snapshot.val();
+        housesData = data ? Object.values(data) : [];
+        renderMarkers();
+    });
+
+    function renderMarkers() {
+        if(!map) return;
+        map.eachLayer(l => { if (l instanceof L.Marker) map.removeLayer(l); });
+        
+        housesData.forEach(h => {
+            const icon = L.divIcon({
+                className: '',
+                html: `<div class="rent-marker"><i class="fas fa-home"></i> للايجار</div>`,
+                iconSize: [null, 30],
+                iconAnchor: [40, 30],
+                popupAnchor: [0, -30]
+            });
+
+            // توليد معرض الصور إذا وجدت
+            let imagesHTML = '';
+            if (h.images && h.images.length > 0) {
+                imagesHTML = `<div class="images-container">`;
+                h.images.forEach(img => {
+                    imagesHTML += `<img src="${img}" alt="صورة المنزل">`;
+                });
+                imagesHTML += `</div>`;
+            } else {
+                imagesHTML = `<div style="text-align:center; padding: 20px; background:#f1f5f9; border-radius:8px; margin-bottom:10px; color:#94a3b8;"><i class="fas fa-image fa-2x"></i><br>لا توجد صور</div>`;
+            }
+
+            const priceText = h.price ? h.price : "يحدد عند الاتصال";
+            const detailsText = h.details ? h.details : "لا يوجد وصف إضافي.";
+
+            let popupHTML = `
+                <div class="popup-header">منزل للإيجار</div>
+                <div class="popup-body">
+                    ${imagesHTML}
+                    <div class="info-row"><i class="fas fa-user"></i> المالك: <strong>${h.ownerName}</strong></div>
+                    <div class="info-row"><i class="fas fa-tag"></i> السعر: <strong>${priceText}</strong></div>
+                    <div class="info-row" style="align-items: flex-start;"><i class="fas fa-info-circle"></i> <span style="line-height:1.4;">${detailsText}</span></div>
+                    
+                    <a href="tel:${h.phone}" class="contact-owner-btn"><i class="fas fa-phone-alt"></i> اتصال بصاحب المنزل</a>
+                </div>
+            `;
+
+            L.marker([h.lat, h.lng], {icon}).addTo(map).bindPopup(popupHTML);
+        });
+    }
+
+    window.onload = initMap;
+</script>
+</body>
+</html>
